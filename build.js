@@ -12,7 +12,6 @@
     var debug = require('debug')('nodeNettest:server');
     var fs = require('fs');
     var path = require('path');
-    var cheerio = require('cheerio');
     var gitDescribe = require('git-describe').gitDescribe;
     var sass = require('@metalsmith/sass');
     var ignore = require('metalsmith-ignore');
@@ -71,9 +70,9 @@
             "outputStyle": "compressed",
             sourceMap: true,
             sourceMapContents: true,
-            // UIkit's SCSS still uses legacy @import and color functions; silence
-            // the vendor deprecation noise so real errors stay visible in the log.
-            quietDeps: true
+            // Suppress only the legacy import warning while retaining existing cascade behavior.
+            quietDeps: true,
+            silenceDeprecations: ['import']
         }))
         .use(fingerprint({
             pattern: ['css/*.css', 'js/**/*.js', 'scss/*.css',
@@ -226,6 +225,8 @@
      * @returns {Function}
      */
     function transformCTUUrls(fileList) {
+        var cheerio = require('cheerio');
+
         //transformation for CTU Nettest 301 URLs
         var specialNetTestUrls = {
             "/Test": "Test",
