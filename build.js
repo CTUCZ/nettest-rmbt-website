@@ -10,13 +10,10 @@
 
 
     var debug = require('debug')('nodeNettest:server');
-    var request = require('request');
     var fs = require('fs');
     var path = require('path');
     var cheerio = require('cheerio');
-    var randomstring = require('randomstring');
     var gitDescribe = require('git-describe').gitDescribe;
-    var mkdirp = require('mkdirp');
     var sass = require('@metalsmith/sass');
     var ignore = require('metalsmith-ignore');
     
@@ -133,7 +130,7 @@
                     }
     
                     for (var j=0;j<i;j=j+100) {
-                        var string = randomstring.generate(100*1024);
+                        var string = require('crypto').randomBytes(100*1024).toString('base64');
                         fs.appendFileSync(filePath, string);
                     }
     
@@ -199,32 +196,24 @@
     
             var downloaded = 0;
     
-            var baseRequest = request.defaults({
-                pool: {
-                    maxSockets: 10
-                },
-                time: 100000
-            });
-    
-            filesArray.reverse().forEach(function (fileInfo) {
+            filesArray.reverse().forEach(async function (fileInfo) {
                 var folder = path.dirname(fileInfo.target);
-                mkdirp.sync(folder);
-                var file = fs.createWriteStream(fileInfo.target);
-                baseRequest(fileInfo.source)
-                    .on('error', function(err) {
-                        console.log(err);
-                        downloaded++;
-                        if (downloaded === filesArray.length) {
-                            done();
-                        }
-                    })
-                    .pipe(file).on('finish', function () {
-                    downloaded++;
-                    console.log("Downloaded File: (" + downloaded + "/" + filesArray.length + ")" + fileInfo.source + " -> " + fileInfo.target);
-                    if (downloaded === filesArray.length) {
-                        done();
+                fs.mkdirSync(folder, { recursive: true });
+                try {
+                    var response = await fetch(fileInfo.source);
+                    if (!response.ok) {
+                        throw new Error("HTTP " + response.status + " " + response.statusText);
                     }
-                });
+                    fs.writeFileSync(fileInfo.target, Buffer.from(await response.arrayBuffer()));
+                }
+                catch (err) {
+                    console.log(err);
+                }
+                downloaded++;
+                console.log("Downloaded File: (" + downloaded + "/" + filesArray.length + ")" + fileInfo.source + " -> " + fileInfo.target);
+                if (downloaded === filesArray.length) {
+                    done();
+                }
             });
         }
     }
